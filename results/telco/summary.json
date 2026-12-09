@@ -1,0 +1,42 @@
+{
+ "n_inputs": 40,
+ "best_ann": {
+  "units1": 64.0,
+  "units2": 32.0,
+  "dropout": 0.3,
+  "lr": 0.0005,
+  "CV_AUC_mean": 0.8588527267166315,
+  "CV_AUC_std": 0.013861122258072744
+ },
+ "lr_cv_auc": [
+  0.859053966105568,
+  0.01460308539984674
+ ],
+ "params": {
+  "hidden1": 2624,
+  "hidden2": 2080,
+  "output": 33
+ },
+ "best_f1_threshold": 0.55,
+ "confusion_matrix_0.5": [
+  [
+   717,
+   318
+  ],
+  [
+   62,
+   312
+  ]
+ ],
+ "confusion_matrix_cv_threshold": [
+  [
+   758,
+   277
+  ],
+  [
+   79,
+   295
+  ]
+ ],
+ "threshold_chosen_on": "out-of-fold CV predictions, 80% train"
+}

@@ -1,0 +1,20 @@
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Plotly copy used only to rebuild the dashboard (see src/build_dashboard.py)
+src/vendor/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+.vscode/
+
+# KSE-100 prices come from Investing.com and are not redistributed (see data/README.md)
+data/KSE100_merged.csv
+results/kse/features_target.csv

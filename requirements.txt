@@ -1,0 +1,13 @@
+# Tested with Python 3.11 on Windows 11 (conda env). CPU only.
+numpy==2.4.6
+pandas==3.0.6
+matplotlib==3.11.2
+scipy==1.17.1
+statsmodels==0.15.0
+pmdarima==2.1.1
+scikit-learn==1.9.1
+tensorflow==2.21.0
+openpyxl==3.1.5        # reads Telco_customer_churn.xlsx
+tabulate==0.10.0       # markdown tables in results/RESULTS_*.md
+ipykernel==7.4.0
+nbconvert==7.17.2      # run notebooks headless

@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANN projects — KSE-100 and Telco churn</title>
+<style>
+  :root { --accent:#1f5fa8; --ink:#1f2933; --mute:#6b7785; --line:#e3e7ec; --soft:#f4f7fb; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#fff; color:var(--ink); font:18px/1.45 "Segoe UI", Calibri, Arial, sans-serif; }
+  header { padding:18px 32px 0; }
+  h1 { font-size:28px; margin:0 0 12px; }
+  nav { display:flex; gap:6px; border-bottom:2px solid var(--line); }
+  nav button { font:inherit; font-size:20px; padding:10px 22px; border:0; background:none; color:var(--mute);
+               border-bottom:4px solid transparent; margin-bottom:-2px; cursor:pointer; }
+  nav button.on { color:var(--accent); border-bottom-color:var(--accent); font-weight:600; }
+  nav button:focus-visible, input:focus-visible, select:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  main { padding:20px 32px 32px; }
+  section { display:none; } section.on { display:block; }
+  h2 { font-size:24px; margin:4px 0 10px; }
+  .note { color:var(--mute); font-size:17px; margin:0 0 14px; }
+  .claim { font-size:20px; margin:0 0 16px; padding:10px 16px; border-left:5px solid var(--accent); background:var(--soft); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+  .cards { display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; margin-bottom:22px; }
+  .card { border:1px solid var(--line); border-radius:8px; padding:12px 16px; }
+  .card .lab { color:var(--mute); font-size:16px; }
+  .card .val { font-size:30px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .card .val.win { color:var(--accent); }
+  .card .sub { font-size:15px; color:var(--mute); }
+  .controls { display:flex; flex-wrap:wrap; align-items:center; gap:22px; margin:0 0 12px; font-size:19px; }
+  .controls label { display:flex; align-items:center; gap:8px; }
+  input[type=range] { width:320px; accent-color:var(--accent); }
+  input[type=checkbox] { width:20px; height:20px; accent-color:var(--accent); }
+  select { font:inherit; padding:4px 8px; }
+  .big { font-size:26px; font-weight:600; color:var(--accent); font-variant-numeric:tabular-nums; min-width:3.2em; }
+  table { border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  td, th { padding:8px 14px; border:1px solid var(--line); text-align:right; }
+  th { background:var(--soft); font-weight:600; }
+  table.cm td { font-size:28px; width:150px; text-align:center; }
+  table.cm td.hit { background:#e5eef8; }
+  .cmwrap { display:flex; gap:32px; align-items:flex-start; flex-wrap:wrap; }
+  .chart { width:100%; }
+  .mono { font-family:Consolas, "Courier New", monospace; }
+  .steps td:first-child, .steps th:first-child { text-align:left; }
+  .result { font-size:24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Artificial Neural Networks — two applied projects</h1>
+  <nav role="tablist">
+    <button class="on" data-tab="ov" role="tab">Overview</button>
+    <button data-tab="kse" role="tab">KSE-100 regression</button>
+    <button data-tab="tel" role="tab">Telco churn</button>
+    <button data-tab="ex" role="tab">Worked example</button>
+  </nav>
+</header>
+<main>
+
+<!-- ============ A. Overview ============ -->
+<section id="ov" class="on">
+  <h2>KSE-100: next-day Close (test set, 563 trading days)</h2>
+  <p class="claim">ARIMA(1,1,2) beat the tuned ANN on every metric. Diebold-Mariano: <span id="dm"></span>.</p>
+  <div class="cards" id="kseCards"></div>
+  <h2>Telco: customer churn (test set, 1,409 customers)</h2>
+  <p class="claim">The tuned ANN only matched logistic regression: AUC <span id="aucAnn"></span> vs <span id="aucLr"></span>.</p>
+  <div class="cards" id="telCards"></div>
+  <p class="note">Bold blue = better of the two models. ANN threshold 0.55 was chosen from out-of-fold CV predictions on the training data, not on the test set.</p>
+</section>
+
+<!-- ============ B. KSE ============ -->
+<section id="kse">
+  <p class="claim">ARIMA tracked the index closely. The ANN fell behind once prices rose above anything it saw in training (max <span id="devMax"></span>).</p>
+  <div class="controls">
+    <label><input type="checkbox" id="sActual" checked> Actual</label>
+    <label><input type="checkbox" id="sArima" checked> ARIMA(1,1,2)</label>
+    <label><input type="checkbox" id="sAnn" checked> Tuned ANN</label>
+  </div>
+  <div id="kseLine" class="chart" style="height:470px"></div>
+  <div id="kseErr" class="chart" style="height:300px"></div>
+</section>
+
+<!-- ============ C. Telco ============ -->
+<section id="tel">
+  <div class="controls">
+    <label>Model <select id="model"><option value="ann">Tuned ANN</option><option value="lr">Logistic Regression</option></select></label>
+    <label for="thr">Threshold</label>
+    <input type="range" id="thr" min="0.05" max="0.95" step="0.01" value="0.55">
+    <span class="big" id="thrVal">0.55</span>
+    <span class="note" style="margin:0">predict churn if probability ≥ threshold</span>
+  </div>
+  <div class="cmwrap">
+    <table class="cm" aria-label="confusion matrix">
+      <tr><th></th><th>Predicted stay</th><th>Predicted churn</th></tr>
+      <tr><th>Actual stay</th><td class="hit" id="tn"></td><td id="fp"></td></tr>
+      <tr><th>Actual churn</th><td id="fn"></td><td class="hit" id="tp"></td></tr>
+    </table>
+    <div class="cards" style="grid-template-columns:repeat(4, 160px); margin:0">
+      <div class="card"><div class="lab">Accuracy</div><div class="val" id="mAcc"></div></div>
+      <div class="card"><div class="lab">Precision</div><div class="val" id="mPrec"></div></div>
+      <div class="card"><div class="lab">Recall</div><div class="val" id="mRec"></div></div>
+      <div class="card"><div class="lab">F1</div><div class="val" id="mF1"></div></div>
+    </div>
+  </div>
+  <div class="grid2">
+    <div id="roc" class="chart" style="height:430px"></div>
+    <div id="hist" class="chart" style="height:430px"></div>
+  </div>
+</section>
+
+<!-- ============ D. Worked example ============ -->
+<section id="ex">
+  <h2>One training step of a 2-2-1 network, by hand</h2>
+  <p class="note">Student A: IQ x₁ = 1.2, CGPA x₂ = 0.9 (scaled), true label y = 1. Hidden: ReLU. Output: sigmoid. Loss: binary cross-entropy L = −ln p.</p>
+  <div class="controls">
+    <label for="lr">Learning rate η</label>
+    <input type="range" id="lr" min="0" max="1" step="0.05" value="0.5">
+    <span class="big" id="lrVal">0.50</span>
+  </div>
+  <div class="grid2">
+    <div>
+      <h2>1 · Forward pass</h2>
+      <table class="steps" id="fwd"></table>
+      <h2 style="margin-top:18px">2 · Gradients (backpropagation)</h2>
+      <table class="steps" id="grad"></table>
+    </div>
+    <div>
+      <h2>3 · Update: θ ← θ − η · ∂L/∂θ</h2>
+      <table class="steps" id="upd"></table>
+      <h2 style="margin-top:18px">4 · Forward pass again</h2>
+      <p class="result" id="after"></p>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>/*PLOTLY*/</script>
+<script>
+/*DATA*/
+const ACC = "#1f5fa8", ORANGE = "#d9822b", INK = "#1f2933", GREY = "#9aa5b1";
+const FONT = { family: '"Segoe UI", Calibri, Arial, sans-serif', size: 17, color: INK };
+const CFG = { displaylogo: false, responsive: true, modeBarButtonsToRemove: ["toImage", "sendDataToCloud"] };
+const fmt = (v, d) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const $ = id => document.getElementById(id);
+
+/* ---------- tabs ---------- */
+const drawn = {};
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button, section").forEach(e => e.classList.remove("on"));
+  b.classList.add("on"); $(b.dataset.tab).classList.add("on");
+  if (!drawn[b.dataset.tab]) { drawn[b.dataset.tab] = true; ({ kse: drawKse, tel: drawTelco, ex: drawExample })[b.dataset.tab]?.(); }
+  window.dispatchEvent(new Event("resize"));
+});
+
+/* ---------- A. overview ---------- */
+function cards(el, rows, metrics, lowerBetter) {
+  const names = Object.keys(rows);
+  el.innerHTML = metrics.map(([key, lab, d]) => {
+    const vals = names.map(n => rows[n][key]);
+    const best = lowerBetter[key] ? Math.min(...vals) : Math.max(...vals);
+    return `<div class="card"><div class="lab">${lab}</div>` + names.map((n, i) =>
+      `<div class="val ${vals[i] === best ? "win" : ""}">${fmt(vals[i], d)}</div><div class="sub">${n}</div>`).join("") + "</div>";
+  }).join("");
+}
+cards($("kseCards"), KSE.metrics, [["RMSE", "RMSE (PKR points)", 1], ["MAE", "MAE (PKR points)", 1], ["MAPE_%", "MAPE (%)", 2], ["R2", "R²", 3]],
+      { RMSE: 1, MAE: 1, "MAPE_%": 1 });
+cards($("telCards"), TELCO.metrics, [["ROC_AUC", "ROC-AUC", 3], ["Recall", "Recall", 3], ["F1", "F1", 3]], {});
+$("dm").textContent = `DM = ${KSE.dm_stat.toFixed(2)}, p < 0.001`;
+$("aucAnn").textContent = TELCO.metrics["Tuned ANN @0.55"].ROC_AUC.toFixed(3);
+$("aucLr").textContent = TELCO.metrics["Logistic Regression @0.50"].ROC_AUC.toFixed(3);
+
+/* ---------- B. KSE ---------- */
+function drawKse() {
+  const d = KSE.date, max = KSE.dev_max;
+  $("devMax").textContent = fmt(max, 0);
+  const shapes = [], spans = [];                    // shade each run of days where actual > training max
+  let start = null;
+  KSE.actual.forEach((v, i) => {
+    if (v > max && start === null) start = i;
+    if ((v <= max || i === d.length - 1) && start !== null) { spans.push([d[start], d[v > max ? i : i - 1]]); start = null; }
+  });
+  spans.forEach(([a, b]) => shapes.push({ type: "rect", xref: "x", yref: "paper", x0: a, x1: b, y0: 0, y1: 1,
+                                          fillcolor: "#fbe9d6", opacity: 0.55, line: { width: 0 }, layer: "below" }));
+  shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: max, y1: max, line: { color: GREY, dash: "dash", width: 2 } });
+  const longest = spans.reduce((a, s) => (Date.parse(s[1]) - Date.parse(s[0]) > Date.parse(a[1]) - Date.parse(a[0]) ? s : a), spans[0]);
+  const mid = new Date((Date.parse(longest[0]) + Date.parse(longest[1])) / 2).toISOString().slice(0, 10);
+  Plotly.newPlot("kseLine", [
+    { x: d, y: KSE.actual, name: "Actual", line: { color: INK, width: 2.5 } },
+    { x: d, y: KSE.arima, name: "ARIMA(1,1,2)", line: { color: ACC, width: 2 } },
+    { x: d, y: KSE.ann, name: "Tuned ANN", line: { color: ORANGE, width: 2 } }
+  ], { font: FONT, margin: { t: 40, r: 20, l: 80, b: 20 }, hovermode: "x unified", shapes,
+       title: { text: "Actual vs predicted Close", x: 0, font: { size: 20 } },
+       legend: { orientation: "h", y: 1.1, x: 1, xanchor: "right" },
+       yaxis: { title: "Close (PKR points)", tickformat: ",.0f" },
+       xaxis: { rangeslider: { visible: true, thickness: 0.08 } },
+       annotations: [{ x: mid, y: 1, yref: "paper", text: "outside training range", showarrow: false, yanchor: "top",
+                       font: { size: 18, color: "#a45a14" } },
+                     { x: 1, xref: "paper", y: max, text: `training max ${fmt(max, 0)}`, showarrow: false, xanchor: "right",
+                       yanchor: "bottom", font: { size: 15, color: "#4b5560" } }] }, CFG);
+  const ab = (a, b) => a.map((v, i) => Math.abs(v - b[i]));
+  Plotly.newPlot("kseErr", [
+    { x: d, y: ab(KSE.arima, KSE.actual), name: "ARIMA(1,1,2)", line: { color: ACC, width: 1.5 } },
+    { x: d, y: ab(KSE.ann, KSE.actual), name: "Tuned ANN", line: { color: ORANGE, width: 1.5 } }
+  ], { font: FONT, margin: { t: 40, r: 20, l: 80, b: 40 }, hovermode: "x unified",
+       title: { text: "Absolute error |predicted − actual|", x: 0, font: { size: 20 } },
+       legend: { orientation: "h", y: 1.18, x: 1, xanchor: "right" }, yaxis: { title: "PKR points", tickformat: ",.0f" } }, CFG);
+  // checkboxes toggle a series; the x-range of the line chart drives the error chart
+  [["sActual", 0], ["sArima", 1], ["sAnn", 2]].forEach(([id, i]) =>
+    $(id).onchange = e => Plotly.restyle("kseLine", { visible: e.target.checked ? true : "legendonly" }, [i]));
+  $("kseLine").on("plotly_restyle", () => [["sActual", 0], ["sArima", 1], ["sAnn", 2]].forEach(([id, i]) =>
+    $(id).checked = $("kseLine").data[i].visible !== "legendonly"));
+  $("kseLine").on("plotly_relayout", ev => {
+    const r0 = ev["xaxis.range[0]"] ?? ev["xaxis.range"]?.[0], r1 = ev["xaxis.range[1]"] ?? ev["xaxis.range"]?.[1];
+    Plotly.relayout("kseErr", r0 !== undefined ? { "xaxis.range": [r0, r1] } : { "xaxis.autorange": true });
+  });
+}
+
+/* ---------- C. Telco ---------- */
+function confusion(p, thr) {
+  let tp = 0, fp = 0, fn = 0, tn = 0;
+  TELCO.y.forEach((y, i) => { const c = p[i] >= thr; if (c && y) tp++; else if (c) fp++; else if (y) fn++; else tn++; });
+  return { tp, fp, fn, tn };
+}
+function rocCurve(p) {                               // all thresholds: sort by probability, sweep down
+  const idx = p.map((_, i) => i).sort((a, b) => p[b] - p[a]);
+  const P = TELCO.y.reduce((a, b) => a + b, 0), N = TELCO.y.length - P;
+  const fpr = [0], tpr = [0]; let tp = 0, fp = 0;
+  idx.forEach((i, k) => { TELCO.y[i] ? tp++ : fp++; if (k === idx.length - 1 || p[idx[k + 1]] !== p[i]) { fpr.push(fp / N); tpr.push(tp / P); } });
+  return { fpr, tpr };
+}
+function drawTelco() {
+  const roc = { ann: rocCurve(TELCO.ann), lr: rocCurve(TELCO.lr) };
+  Plotly.newPlot("roc", [
+    { x: roc.ann.fpr, y: roc.ann.tpr, name: `Tuned ANN (AUC ${TELCO.metrics["Tuned ANN @0.55"].ROC_AUC.toFixed(3)})`, line: { color: ORANGE, width: 2.5 } },
+    { x: roc.lr.fpr, y: roc.lr.tpr, name: `Logistic Reg. (AUC ${TELCO.metrics["Logistic Regression @0.50"].ROC_AUC.toFixed(3)})`, line: { color: ACC, width: 2.5 } },
+    { x: [0, 1], y: [0, 1], showlegend: false, hoverinfo: "skip", line: { color: GREY, dash: "dot", width: 1 } },
+    { x: [0], y: [0], mode: "markers", name: "current threshold", marker: { size: 16, color: INK, line: { color: "#fff", width: 2 } } }
+  ], { font: FONT, margin: { t: 40, r: 10, l: 70, b: 60 }, title: { text: "ROC curve (test set)", x: 0, font: { size: 20 } },
+       xaxis: { title: "False positive rate", range: [0, 1] }, yaxis: { title: "True positive rate (recall)", range: [0, 1.02] },
+       legend: { x: 0.98, xanchor: "right", y: 0.05 } }, CFG);
+  Plotly.newPlot("hist", [], { font: FONT, margin: { t: 40, r: 10, l: 70, b: 60 }, barmode: "overlay",
+       title: { text: "Predicted probability by true class", x: 0, font: { size: 20 } },
+       xaxis: { title: "Predicted churn probability", range: [0, 1] }, yaxis: { title: "Customers" },
+       legend: { x: 0.98, xanchor: "right", y: 0.98 } }, CFG);
+  $("thr").oninput = updateTelco; $("model").onchange = () => { histModel = null; updateTelco(); };
+  updateTelco();
+}
+let histModel = null;
+function updateTelco() {
+  const m = $("model").value, thr = +$("thr").value, p = TELCO[m];
+  const c = confusion(p, thr), n = TELCO.y.length;
+  const prec = c.tp + c.fp ? c.tp / (c.tp + c.fp) : 0, rec = c.tp / (c.tp + c.fn), f1 = prec + rec ? 2 * prec * rec / (prec + rec) : 0;
+  $("thrVal").textContent = thr.toFixed(2);
+  ["tn", "fp", "fn", "tp"].forEach(k => $(k).textContent = fmt(c[k], 0));
+  $("mAcc").textContent = ((c.tp + c.tn) / n).toFixed(3); $("mPrec").textContent = prec.toFixed(3);
+  $("mRec").textContent = rec.toFixed(3); $("mF1").textContent = f1.toFixed(3);
+  const P = c.tp + c.fn, N = c.fp + c.tn;
+  Plotly.restyle("roc", { x: [[c.fp / N]], y: [[c.tp / P]], name: `${m === "ann" ? "ANN" : "LR"} @ ${thr.toFixed(2)}` }, [3]);
+  if (histModel !== m) {                             // only redraw bars when the model changes
+    histModel = m;
+    const tr = (cls, name, col) => ({ type: "histogram", x: p.filter((_, i) => TELCO.y[i] === cls), name, opacity: 0.6,
+                                     marker: { color: col }, xbins: { start: 0, end: 1, size: 0.025 } });
+    Plotly.react("hist", [tr(0, "Stayed", ACC), tr(1, "Churned", ORANGE)], $("hist").layout, CFG);
+  }
+  Plotly.relayout("hist", { shapes: [{ type: "line", x0: thr, x1: thr, yref: "paper", y0: 0, y1: 1, line: { color: INK, width: 3 } }] });
+}
+
+/* ---------- D. worked example ---------- */
+const X = [1.2, 0.9], Y = 1;
+const P0 = { W: [[0.5, 0.4], [-0.3, 0.8]], b: [-0.6, 0.1], v: [1.0, 0.5], c: -0.2 };
+const sig = z => 1 / (1 + Math.exp(-z));
+function forward(t) {
+  const z = t.W.map((w, j) => w[0] * X[0] + w[1] * X[1] + t.b[j]), h = z.map(v => Math.max(0, v));
+  const o = t.v[0] * h[0] + t.v[1] * h[1] + t.c, p = sig(o);
+  return { z, h, o, p, L: -(Y * Math.log(p) + (1 - Y) * Math.log(1 - p)) };
+}
+function backward(t, f) {
+  const dO = f.p - Y;                                // sigmoid + cross-entropy
+  const dz = t.v.map((v, j) => dO * v * (f.z[j] > 0 ? 1 : 0));
+  return { dO, dv: f.h.map(h => dO * h), dc: dO, dz, dW: dz.map(g => X.map(x => g * x)), db: dz };
+}
+const f3 = v => (v < 0 ? "−" : "") + Math.abs(v).toFixed(3);
+const rows = (el, head, r) => $(el).innerHTML = `<tr>${head.map(h => `<th>${h}</th>`).join("")}</tr>` +
+  r.map(x => `<tr>${x.map(c => `<td class="mono">${c}</td>`).join("")}</tr>`).join("");
+function drawExample() {
+  const f = forward(P0), g = backward(P0, f);
+  rows("fwd", ["Quantity", "Formula", "Value"], [
+    ["z₁", "0.5·1.2 + 0.4·0.9 − 0.6", f3(f.z[0])], ["z₂", "−0.3·1.2 + 0.8·0.9 + 0.1", f3(f.z[1])],
+    ["h = ReLU(z)", "max(0, z)", `[${f3(f.h[0])}, ${f3(f.h[1])}]`], ["o", "1.0·h₁ + 0.5·h₂ − 0.2", f3(f.o)],
+    ["p = σ(o)", "1 / (1 + e^−o)", f3(f.p)], ["Loss", "−ln p", f3(f.L)]]);
+  rows("grad", ["Gradient", "Formula", "Value"], [
+    ["∂L/∂o", "p − y", f3(g.dO)], ["∂L/∂v", "(p − y)·h", `[${g.dv.map(f3)}]`], ["∂L/∂c", "p − y", f3(g.dc)],
+    ["∂L/∂z", "(p − y)·v·ReLU′(z)", `[${g.dz.map(f3)}]`], ["∂L/∂W", "∂L/∂z · xᵀ", `[[${g.dW[0].map(f3)}], [${g.dW[1].map(f3)}]]`],
+    ["∂L/∂b", "∂L/∂z", `[${g.db.map(f3)}]`]]);
+  $("lr").oninput = updateExample; updateExample();
+}
+function updateExample() {
+  const eta = +$("lr").value, f = forward(P0), g = backward(P0, f);
+  const N = { W: P0.W.map((w, j) => w.map((x, i) => x - eta * g.dW[j][i])), b: P0.b.map((x, j) => x - eta * g.db[j]),
+              v: P0.v.map((x, j) => x - eta * g.dv[j]), c: P0.c - eta * g.dc };
+  const f2 = forward(N);
+  $("lrVal").textContent = eta.toFixed(2);
+  const m = a => `[[${a[0].map(f3)}], [${a[1].map(f3)}]]`;
+  rows("upd", ["Parameter", "Before", "After"], [["W", m(P0.W), m(N.W)], ["b", `[${P0.b.map(f3)}]`, `[${N.b.map(f3)}]`],
+       ["v", `[${P0.v.map(f3)}]`, `[${N.v.map(f3)}]`], ["c", f3(P0.c), f3(N.c)]]);
+  $("after").innerHTML = `p: <b>${f3(f.p)}</b> → <b style="color:${ACC}">${f3(f2.p)}</b><br>` +
+                         `loss: <b>${f3(f.L)}</b> → <b style="color:${ACC}">${f3(f2.L)}</b>` +
+                         (eta === 0 ? `<br><span class="note">η = 0: no step, nothing changes.</span>` : "");
+}
+</script>
+</body>
+</html>

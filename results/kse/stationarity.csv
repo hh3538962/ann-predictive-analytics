@@ -1,0 +1,4 @@
+series,ADF_p,KPSS_p,ADF,KPSS
+Close (raw),1.0,0.01,not stationary,not stationary
+"Close, 1st difference",0.0,0.01,stationary,not stationary
+"log Close, 1st difference",0.0,0.1,stationary,stationary

@@ -1,0 +1,30 @@
+{
+ "rows": 5627,
+ "dev_rows": 5064,
+ "test_rows": 563,
+ "dev_range": "2004-01-07 -> 2024-06-27",
+ "test_range": "2024-06-28 -> 2026-10-01",
+ "arima_order": [
+  1,
+  1,
+  2
+ ],
+ "arima_aic": 73019.60386604303,
+ "arima_intercept": true,
+ "best_ann": {
+  "units1": 64,
+  "units2": 32,
+  "dropout": 0.0,
+  "lr": 0.0005,
+  "cv_rmse_mean": 317.5960015060183,
+  "cv_rmse_std": 170.07018106755393
+ },
+ "dm_stat": -11.653786276840895,
+ "dm_p": 2.9159252706316524e-28,
+ "dev_max_close": 78810.49,
+ "random_walk_test_rmse": 2178.929159203844,
+ "random_walk_cv_rmse": [
+  278.726021823848,
+  157.76595833420328
+ ]
+}
